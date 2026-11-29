@@ -833,20 +833,34 @@ LLMSentinel builds on open-source tools maintained by their respective communiti
 <a id="author"></a>
 ## Author
 
-**LLMSentinel Contributors**
+**Sahadat Hossain**
+
+Cybersecurity Researcher • Penetration Tester • Python Developer
 
 ### Contact
 
-- Repository: [gitlab.com/sahadatx/LLMSentinel](https://gitlab.com/sahadatx/LLMSentinel)
-- Issues: [Project issue tracker](https://gitlab.com/sahadatx/LLMSentinel/-/issues)
-- Security reports: see [SECURITY.md](SECURITY.md)
+- 📧 **Email:** [pentester.sahadathossain@gmail.com](mailto:pentester.sahadathossain@gmail.com)
+- 💼 **LinkedIn:** [linkedin.com/in/pentester-sahadat-hossain](https://www.linkedin.com/in/pentester-sahadat-hossain/)
+- 🐙 **GitHub:** [github.com/sahadatx](https://github.com/sahadatx)
+- 🌐 **Portfolio:** [sahadatx.github.io/Personal-Portfolio](https://sahadatx.github.io/Personal-Portfolio/)
+
+> Feel free to connect for collaboration, security research, or open-source contributions.
+
+---
+
+If you found this project useful, consider supporting it by:
+
+- ⭐ Starring the repository
+- 🍴 Forking the project
+- 🤝 Contributing improvements
+- 📢 Sharing it with others
 
 ---
 
 <p align="center">
-Made for transparent and reviewable AI security controls.
+Made with ❤️ by <strong>Sahadat Hossain</strong>
 </p>
 
 <p align="right">
-<a href="#overview">⬆️ Back to Top</a>
+<a href="#-overview">⬆️ Back to Top</a>
 </p>
