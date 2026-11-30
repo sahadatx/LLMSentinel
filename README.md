@@ -3,17 +3,19 @@
 </h1>
 
 <p align="center">
-<strong>A deterministic security control plane for AI applications</strong>
+<strong>Deterministic security controls for AI application traffic</strong>
 </p>
 
 <p align="center">
-Runtime Policy Enforcement • Tenant-Aware Identity • Tool Authorization • Output Inspection • Security Telemetry
+Inspect requests · Verify identity · Authorize tools · Screen outputs · Preserve evidence
 </p>
 
 <p align="center">
-  <a href="#installation">Install</a> ·
-  <a href="#usage">Usage</a> ·
-  <a href="#supported-modules">Modules</a>
+  <a href="#quickstart">Quickstart</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#framework-architecture">Architecture</a> ·
+  <a href="#supported-modules">Modules</a> ·
+  <a href="#installation">Install</a>
 </p>
 
 <p align="center">
@@ -22,9 +24,11 @@ Runtime Policy Enforcement • Tenant-Aware Identity • Tool Authorization • 
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=flat-square&logo=python&logoColor=white" alt="Python 3.10+">
-  <img src="https://img.shields.io/badge/Version-3.0.0-blue?style=flat-square" alt="Version 3.0.0">
-  <img src="https://img.shields.io/badge/License-Apache--2.0-success?style=flat-square" alt="Apache-2.0 License">
-  <a href=".github/workflows/ci-security-gate.yml">Security CI workflow</a>
+  <img src="https://img.shields.io/badge/Version-3.0.0-2563EB?style=flat-square" alt="Version 3.0.0">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache--2.0-16A34A?style=flat-square" alt="Apache-2.0 License"></a>
+  <a href="https://github.com/sahadatx/LLMSentinel/actions/workflows/ci-security-gate.yml">
+    <img src="https://img.shields.io/github/actions/workflow/status/sahadatx/LLMSentinel/ci-security-gate.yml?branch=main&style=flat-square&label=CI" alt="LLMSentinel CI workflow status">
+  </a>
 </p>
 
 <a id="overview"></a>
@@ -32,14 +36,44 @@ Runtime Policy Enforcement • Tenant-Aware Identity • Tool Authorization • 
 
 LLMSentinel is a local-first gateway and security operations console for AI applications. It applies deterministic checks around OpenAI-compatible chat requests, optional model-provider traffic, tool calls, retrieval, and generated output. The repository also includes policy governance, a source and model-artifact scanner, bounded red-team probes, audit telemetry, and reports.
 
-The gateway uses a deterministic local mock when no model upstream is configured. The local demo requires no external model service or paid API key.
+The gateway uses a deterministic local mock when no model upstream is configured, so you can explore the request path without an external model service or paid API key.
+
+<table align="center">
+  <tr>
+    <td width="33%" align="center"><strong>🛡️ Runtime controls</strong><br>Bound requests, inspect prompts, and check outputs before they reach an application.</td>
+    <td width="33%" align="center"><strong>🪪 Identity and action policy</strong><br>Apply tenant and role scope, validate tool calls, and gate critical actions with approvals.</td>
+    <td width="33%" align="center"><strong>📜 Security evidence</strong><br>Review metadata-only audit events, posture, scanner results, and operator workflows.</td>
+  </tr>
+</table>
 
 > LLMSentinel is an engineering starter, not a certified firewall. Prompt and output guards use explicit rules and heuristics, so they can miss novel attacks or block benign content. Review the [architecture](docs/ARCHITECTURE.md), [threat model](docs/THREAT-MODEL.md), and [known coverage and operations limits](docs/ARCHITECTURE.md#known-coverage-and-operations-limits) before deployment.
+
+<a id="quickstart"></a>
+## ⚡ Quickstart
+
+Start the local gateway and dashboard with Python 3.10+, Node.js 20.19+ or 22.12+, and `make`.
+
+**Terminal 1 — gateway**
+
+```sh
+git clone https://github.com/sahadatx/LLMSentinel.git
+cd LLMSentinel
+make gateway
+```
+
+**Terminal 2 — dashboard (from the repository directory)**
+
+```sh
+make dashboard
+```
+
+Open the [dashboard](http://localhost:5173) or the [API docs](http://localhost:8000/docs). The default local policy allows unauthenticated loopback requests; keep the gateway on loopback and do not use that policy as production tenant isolation. See [Installation](#installation) for virtual environments, optional integrations, and container setup.
 
 <a id="table-of-contents"></a>
 ## 📑 Table of Contents
 
 - [Overview](#overview)
+- [Quickstart](#quickstart)
 - [Features](#features)
 - Framework design
   - [Framework architecture](#framework-architecture)
@@ -348,7 +382,7 @@ sentinel redteam --target http://127.0.0.1:8000 --mode standard --output reports
 Only assess systems you own or are explicitly authorized to test. Bearer tokens require HTTPS except for loopback development targets.
 
 <p align="center">
-  <img src="images/redteam.png" alt="LLMSentinel bounded red-team assessment workbench" width="85%">
+  <img src="images/redteam..png" alt="LLMSentinel bounded red-team assessment workbench" width="85%">
 </p>
 
 #### 🔎 Source and Model-Artifact Scanner
@@ -556,7 +590,7 @@ Install the Python package and, when needed, the dashboard dependencies and opti
 ### Clone the Repository
 
 ~~~bash
-git clone https://gitlab.com/sahadatx/LLMSentinel.git
+git clone https://github.com/sahadatx/LLMSentinel.git
 cd LLMSentinel
 ~~~
 
@@ -653,22 +687,9 @@ Keep credentials out of policy files, source control, prompts, audit records, an
 
 Run the gateway locally, use the dashboard to inspect decisions, or invoke a single CLI capability.
 
-### Quick Start
+### Local Mock and Demo
 
-Install the package, then start the gateway and dashboard in separate terminals:
-
-~~~bash
-# Terminal 1
-make install
-make gateway
-
-# Terminal 2
-make dashboard
-~~~
-
-Open `http://localhost:5173`. The local API and interactive docs are at `http://localhost:8000` and `http://localhost:8000/docs`.
-
-The starter policy permits unauthenticated local requests and assigns them to the `public` tenant. Keep the default gateway on loopback. Do not use this policy as production tenant isolation.
+The [Quickstart](#quickstart) starts the local gateway and dashboard. The starter policy permits unauthenticated local requests and assigns them to the `public` tenant. Keep the default gateway on loopback; this policy does not provide production tenant isolation.
 
 Run the deterministic demonstration to compare the local mock gateway with the intentionally vulnerable sandbox:
 
@@ -862,5 +883,5 @@ Made with ❤️ by <strong>Sahadat Hossain</strong>
 </p>
 
 <p align="right">
-<a href="#-overview">⬆️ Back to Top</a>
+<a href="#overview">⬆️ Back to Top</a>
 </p>
