@@ -141,7 +141,7 @@ class ApprovalVerifier:
             )
             db_path = Path(selected_path)
             if selected_path != ":memory:":
-                db_path.parent.mkdir(parents=True, exist_ok=True)
+                db_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                 self._replay_db_path = str(db_path)
             else:
                 raise ValueError("Approval replay storage must be durable; :memory: is not supported")
