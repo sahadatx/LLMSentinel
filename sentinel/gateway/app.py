@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import base64
 import binascii
+import copy
+import datetime as dt
 import hashlib
 import ipaddress
 import json
@@ -15,8 +17,6 @@ import tempfile
 import threading
 import time
 import uuid
-import copy
-import datetime as dt
 from collections import OrderedDict, deque
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
@@ -38,11 +38,17 @@ from sentinel.gateway.auth import AuthContext, AuthenticationError, OIDCVerifier
 from sentinel.gateway.control_plane import ControlPlaneStore, canonical_digest
 from sentinel.gateway.mcp import call_mcp_tool, load_tool_endpoints, load_tool_tokens
 from sentinel.gateway.pipeline import SecurityPipeline
-from sentinel.gateway.policy import DEFAULT_POLICY_PATH, load_policy, policy_signature_path, validate_policy, verify_policy_signature_record
+from sentinel.gateway.policy import (
+    DEFAULT_POLICY_PATH,
+    load_policy,
+    policy_signature_path,
+    validate_policy,
+    verify_policy_signature_record,
+)
 from sentinel.gateway.rag import ChromaRAGAdapter
 from sentinel.gateway.resilience import CircuitBreaker
-from sentinel.gateway.telemetry import OpenTelemetryRuntime
 from sentinel.gateway.streaming import sanitize_openai_sse
+from sentinel.gateway.telemetry import OpenTelemetryRuntime
 from sentinel.reporting.formats import json_report, markdown_report, sarif_report
 from sentinel.reporting.pdf import pdf_report
 from sentinel.scanner.model_artifacts import scan_model_path
@@ -1064,10 +1070,10 @@ def create_app(
             "reports": reports,
         }
 
-    @app.post("/v1/chat/completions")
+    @app.post("/v1/chat/completions", response_model=None)
     async def chat(
         body: ChatRequest, request: Request, authorization: str | None = Header(default=None)
-    ) -> dict[str, Any]:
+    ) -> dict[str, Any] | StreamingResponse:
         started = time.perf_counter()
         require_healthy_audit()
         stream_requested = body.model_dump().get("stream") is True
@@ -1139,11 +1145,11 @@ def create_app(
                 upstream_body["stream"] = True
                 upstream_started = time.perf_counter()
                 try:
-                    client: httpx.AsyncClient = request.app.state.upstream_client
-                    upstream_request = client.build_request(
+                    streaming_client: httpx.AsyncClient = request.app.state.upstream_client
+                    upstream_request = streaming_client.build_request(
                         "POST", upstream_url, json=upstream_body, headers=headers
                     )
-                    upstream_response = await client.send(upstream_request, stream=True)
+                    upstream_response = await streaming_client.send(upstream_request, stream=True)
                     if upstream_response.status_code < 200 or upstream_response.status_code >= 300:
                         await upstream_response.aclose()
                         raise httpx.HTTPStatusError(
@@ -1168,7 +1174,7 @@ def create_app(
                     record_stage_latency("overhead", overhead_timings, elapsed - upstream_elapsed_ms, auth.tenant_id)
                     raise HTTPException(status_code=502, detail="Configured streaming upstream request failed") from exc
 
-                redaction_labels: set[str] = set()
+                stream_redaction_labels: set[str] = set()
 
                 async def stream_upstream() -> AsyncIterator[bytes]:
                     stream_complete = False
@@ -1178,7 +1184,7 @@ def create_app(
                             pipeline,
                             int(policy["limits"].get("max_upstream_response_bytes", 2 * 1024 * 1024)),
                             {"request_id": request_id, "decision": decision.as_dict()},
-                            redaction_labels,
+                            stream_redaction_labels,
                         ):
                             yield safe_chunk
                         stream_complete = True
@@ -1192,10 +1198,10 @@ def create_app(
                             {"error": {"message": "Streaming response stopped by the security gateway", "type": "gateway_stream_error"}},
                             separators=(",", ":"),
                         )
-                        yield f"event: error\ndata: {error_payload}\n\n".encode("utf-8")
+                        yield f"event: error\ndata: {error_payload}\n\n".encode()
                         await run_in_threadpool(
                             audit.append,
-                            {**event, "type": "upstream_error", "error": type(exc).__name__, "stream": True, "redactions": sorted(redaction_labels)},
+                            {**event, "type": "upstream_error", "error": type(exc).__name__, "stream": True, "redactions": sorted(stream_redaction_labels)},
                         )
                     finally:
                         await upstream_response.aclose()
@@ -1205,7 +1211,7 @@ def create_app(
                         record_stage_latency("upstream", upstream_timings, upstream_elapsed_ms, auth.tenant_id)
                         record_stage_latency("overhead", overhead_timings, elapsed - upstream_elapsed_ms, auth.tenant_id)
                         if stream_complete:
-                            increment_metric("redactions", len(redaction_labels), auth.tenant_id)
+                            increment_metric("redactions", len(stream_redaction_labels), auth.tenant_id)
                             await run_in_threadpool(
                                 audit.append,
                                 {
@@ -1217,8 +1223,8 @@ def create_app(
                                     "upstream_host": urlsplit(upstream_url).netloc,
                                 },
                             )
-                        elif redaction_labels:
-                            increment_metric("redactions", len(redaction_labels), auth.tenant_id)
+                        elif stream_redaction_labels:
+                            increment_metric("redactions", len(stream_redaction_labels), auth.tenant_id)
 
                 return StreamingResponse(
                     stream_upstream(),
@@ -1228,8 +1234,8 @@ def create_app(
             upstream_started = time.perf_counter()
             upstream_elapsed_ms = 0.0
             try:
-                client: httpx.AsyncClient = request.app.state.upstream_client
-                async with client.stream(
+                upstream_client: httpx.AsyncClient = request.app.state.upstream_client
+                async with upstream_client.stream(
                     "POST", upstream_url, json=upstream_body, headers=headers
                 ) as upstream_response:
                     upstream_response.raise_for_status()
@@ -1347,8 +1353,8 @@ def create_app(
                         ensure_ascii=False,
                         separators=(",", ":"),
                     )
-                    yield f"data: {chunk}\n\n".encode("utf-8")
-                yield f"event: sentinel\ndata: {json.dumps({'request_id': request_id, 'decision': decision.as_dict(), 'redactions': redaction_labels}, separators=(',', ':'))}\n\n".encode("utf-8")
+                    yield f"data: {chunk}\n\n".encode()
+                yield f"event: sentinel\ndata: {json.dumps({'request_id': request_id, 'decision': decision.as_dict(), 'redactions': redaction_labels}, separators=(',', ':'))}\n\n".encode()
                 yield b"data: [DONE]\n\n"
 
             return StreamingResponse(

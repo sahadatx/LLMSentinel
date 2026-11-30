@@ -10,6 +10,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY --from=build /wheels /wheels
 RUN python -m pip install --no-cache-dir /wheels/* \
+    && apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
     && rm -rf /wheels \
     && groupadd --system --gid 10001 sentinel \
     && useradd --system --uid 10001 --gid sentinel --home-dir /app sentinel \

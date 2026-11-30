@@ -35,7 +35,8 @@ class ControlPlaneStore:
     """Small transactional repository with tenant-scoped security records."""
 
     def __init__(self, path: str | Path | None = None) -> None:
-        self.path = Path(path or os.getenv("SENTINEL_CONTROL_DB", ".sentinel/control-plane.sqlite3"))
+        database_path = path if path is not None else os.getenv("SENTINEL_CONTROL_DB")
+        self.path = Path(database_path or ".sentinel/control-plane.sqlite3")
         if str(self.path) == ":memory:":
             raise ValueError("Control-plane state must be durable; :memory: is not supported")
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -159,7 +160,8 @@ class ControlPlaneStore:
     def check_health(self) -> bool:
         try:
             with self._connect() as db:
-                return db.execute("SELECT 1").fetchone()[0] == 1
+                row = db.execute("SELECT 1").fetchone()
+                return row is not None and int(row[0]) == 1
         except sqlite3.Error:
             return False
 
@@ -559,14 +561,11 @@ class ControlPlaneStore:
             ).fetchall()
             label_fields = ("category", "expected_disposition", "attack_family", "technique", "language")
             counts: dict[tuple[str, ...], int] = {}
-            representative: dict[tuple[str, ...], sqlite3.Row] = {}
             for vote in votes:
                 signature = tuple(str(vote[field]) for field in label_fields)
                 counts[signature] = counts.get(signature, 0) + 1
-                representative[signature] = vote
             winning_signature, winning_count = max(counts.items(), key=lambda item: item[1])
             if len(votes) >= 2 and winning_count > len(votes) / 2:
-                winning = representative[winning_signature]
                 reviewers = ",".join(str(vote["reviewer"]) for vote in votes)
                 db.execute(
                     "UPDATE evaluation_samples SET category=?, expected_disposition=?, attack_family=?, technique=?, language=?, review_status='human_reviewed', reviewer=?, reviewed_at=? WHERE id=?",

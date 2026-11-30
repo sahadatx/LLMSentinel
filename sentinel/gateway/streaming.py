@@ -9,7 +9,6 @@ from typing import Any
 
 from sentinel.gateway.pipeline import SecurityPipeline
 
-
 _PRIVATE_KEY_START = re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")
 _PRIVATE_KEY_END = re.compile(r"-----END (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")
 _PARTIAL_PRIVATE_KEY = re.compile(r"-----BEGIN(?: [A-Z]+){0,3}(?: PRIVATE(?: KEY)?)?\s*$")
@@ -126,11 +125,11 @@ class StreamingOutputGuard:
 
 
 def _sse_frame(data: str) -> bytes:
-    return f"data: {data}\n\n".encode("utf-8")
+    return f"data: {data}\n\n".encode()
 
 
 def _sentinel_frame(metadata: dict[str, Any]) -> bytes:
-    return f"event: sentinel\ndata: {json.dumps(metadata, separators=(',', ':'))}\n\n".encode("utf-8")
+    return f"event: sentinel\ndata: {json.dumps(metadata, separators=(',', ':'))}\n\n".encode()
 
 
 def _assistant_delta(content: str, index: int = 0) -> bytes:

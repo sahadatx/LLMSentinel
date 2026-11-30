@@ -8,7 +8,6 @@ import ipaddress
 import logging
 import os
 from dataclasses import dataclass
-from typing import Any
 from urllib.parse import urlsplit
 
 import httpx
