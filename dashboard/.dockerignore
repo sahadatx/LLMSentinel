@@ -1,0 +1,9 @@
+.git
+.env
+.env.*
+node_modules
+dist
+.vite
+*.tsbuildinfo
+npm-debug.log*
+.DS_Store
